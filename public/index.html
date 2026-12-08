@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebIntentOS · Paylane operations</title>
+<style>
+:root{
+  --paper:#E3E8EC; --panel:#F7F9FA; --ink:#101C28; --muted:#566676; --line:#B7C2CC; --line-soft:#D3DBE1;
+  --cobalt:#1F4FD8; --cobalt-soft:#DCE5FB; --ok:#17724A; --ok-soft:#D8EEE2; --bad:#B8321F; --bad-soft:#F5DAD4; --warn:#9A6208; --warn-soft:#F6E7C8;
+  --ui:system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 var(--ui);font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:188px minmax(0,1fr) 340px;grid-template-areas:"top top top" "nav main trail";min-height:100vh}
+.top{grid-area:top;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--ink);color:#EAF0F5}
+.brand{display:flex;align-items:baseline;gap:12px}
+.mark{font:700 22px/1 var(--display);letter-spacing:.2px}
+.brand small{color:#9FB0BF;font-size:13px}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;font-size:13px}
+.ctrls select{background:#1B2B3B;border:1px solid #3B5066;color:#EAF0F5;padding:5px 8px;border-radius:4px}
+.ctrls label{display:flex;gap:8px;align-items:center}
+.ctrls input[type=checkbox]{accent-color:var(--cobalt);width:16px;height:16px}
+
+.nav{grid-area:nav;padding:18px 0 18px 16px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line)}
+.nav button{all:unset;cursor:pointer;padding:9px 14px;border-left:4px solid transparent;font-weight:500;display:flex;justify-content:space-between;gap:8px}
+.nav button:hover{background:var(--line-soft)}
+.nav button[aria-current=page]{border-left-color:var(--cobalt);background:var(--panel);font-weight:700}
+.nav .count{background:var(--warn);color:#fff;border-radius:9px;font-size:12px;padding:0 7px;line-height:18px}
+
+.main{grid-area:main;padding:20px 24px 48px;min-width:0}
+.cmd{background:var(--panel);border:3px solid var(--cobalt);box-shadow:6px 6px 0 var(--cobalt);padding:14px 16px 12px;margin:2px 6px 22px 0}
+.cmd label.q{display:block;font:600 14px var(--ui);color:var(--muted);margin-bottom:6px}
+.cmd form{display:flex;gap:8px}
+.cmd input[type=text]{flex:1;min-width:0;border:0;border-bottom:2px solid var(--ink);background:transparent;font:500 22px/1.25 var(--display);padding:6px 2px;border-radius:0}
+.cmd input[type=text]::placeholder{color:#8795A3;font-style:italic}
+.cmd input[type=text]:focus{outline:none;border-bottom-color:var(--cobalt)}
+.btn{border:2px solid var(--ink);background:var(--ink);color:#fff;padding:8px 16px;font-weight:600;border-radius:4px}
+.btn:hover{background:#243649}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.ghost:hover{background:var(--line-soft)}
+.btn.cobalt{background:var(--cobalt);border-color:var(--cobalt)}
+.btn.small{padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.mic{width:44px;border:2px solid var(--ink);background:transparent;border-radius:4px;font-size:18px}
+.mic.live{background:var(--bad);color:#fff;border-color:var(--bad)}
+.examples{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.examples button,.chip-btn{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 11px;font-size:13px}
+.examples button:hover,.chip-btn:hover{border-color:var(--cobalt);background:var(--cobalt-soft)}
+.cmd .opt{margin-top:10px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.cmd .opt input{accent-color:var(--cobalt);width:16px;height:16px}
+
+.plan{background:var(--panel);border:1px solid var(--ink);margin:0 0 22px;padding:0}
+.plan header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--ink);background:#fff}
+.plan header strong{font:700 17px var(--display)}
+.pstat{font-size:13px;font-weight:600}
+.pstat.running{color:var(--cobalt)}.pstat.done{color:var(--ok)}.pstat.failed,.pstat.blocked{color:var(--bad)}.pstat.ready{color:var(--warn)}
+.plan .body{padding:12px 14px}
+.ents{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.ent{background:var(--cobalt-soft);border:1px solid #B5C6F2;padding:1px 9px;font-size:13px;border-radius:3px}
+.ent b{font-weight:600;color:var(--muted);margin-right:4px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:start;padding:7px 0;border-top:1px solid var(--line-soft)}
+.steps li:first-child{border-top:0}
+.ico{width:20px;height:20px;border:2px solid var(--line);border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1;margin-top:1px}
+.s-running .ico{border-color:var(--cobalt);border-top-color:transparent;animation:spin .8s linear infinite}
+.s-done .ico{background:var(--ok);border-color:var(--ok);color:#fff}
+.s-failed .ico{background:var(--bad);border-color:var(--bad);color:#fff}
+.s-blocked .ico{background:var(--warn);border-color:var(--warn);color:#fff}
+.s-skipped{opacity:.5}
+.tag{font-size:12px;font-weight:600;padding:1px 7px;border-radius:3px;white-space:nowrap}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}.tag.no{background:var(--bad-soft);color:var(--bad)}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+.msg{margin:12px 0 0;padding:10px 12px;border-left:5px solid var(--cobalt);background:#fff}
+.msg.bad{border-color:var(--bad);background:var(--bad-soft)}
+.msg.good{border-color:var(--ok);background:var(--ok-soft)}
+.msg.ask{border-color:var(--cobalt);background:var(--cobalt-soft)}
+.msg p{margin:0 0 8px}.msg p:last-child{margin:0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+.view h2{font:700 26px/1.15 var(--display);margin:0 0 14px}
+.view h3{font:700 17px var(--display);margin:22px 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;border:1px solid var(--ink);background:var(--panel)}
+.kpi{padding:12px 14px;border-right:1px solid var(--line)}
+.kpi:last-child{border-right:0}
+.kpi span{display:block;font-size:13px;color:var(--muted)}
+.kpi b{font:700 28px/1.2 var(--display)}
+.panel{background:var(--panel);border:1px solid var(--line);padding:12px 14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:110px;border-bottom:1px solid var(--ink);padding-top:6px}
+.bars i{flex:1;background:var(--bad);min-height:2px;position:relative}
+.bars i.zero{background:var(--line)}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.rank{list-style:none;margin:0;padding:0}
+.rank li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line-soft)}
+.rank li:first-child{border-top:0}
+.rank .bar{grid-column:1/-1;height:6px;background:var(--line-soft)}
+.rank .bar i{display:block;height:100%;background:var(--ink)}
+
+.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+.filters select,.filters input{border:1px solid var(--ink);background:#fff;padding:5px 8px;border-radius:3px;min-width:104px;color:var(--ink);font-size:14px}
+.filters input[type=number]{width:104px}
+.tablewrap{overflow-x:auto;border:1px solid var(--ink);background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th{font-size:12px;text-align:left;color:var(--muted);font-weight:600;padding:7px 10px;border-bottom:1px solid var(--ink);background:#fff;white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line-soft);white-space:nowrap}
+td.num,th.num{text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--cobalt-soft)}
+tbody tr.sel{background:var(--cobalt-soft);box-shadow:inset 4px 0 0 var(--cobalt)}
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
+.st::before{content:"";width:9px;height:9px;background:currentColor;display:inline-block}
+.st-failed{color:var(--bad)}.st-success{color:var(--ok)}.st-pending{color:var(--warn)}.st-refunded{color:var(--muted)}
+.st-failed::before{clip-path:polygon(0 0,100% 0,50% 100%)}
+.st-success::before{border-radius:50%}
+.st-pending::before{border-radius:50%;background:transparent;border:2px solid currentColor}
+.small{font-size:13px;color:var(--muted)}
+.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 3px var(--cobalt);background:var(--cobalt-soft)}100%{box-shadow:0 0 0 3px transparent}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.detail{margin-top:18px;border:1px solid var(--ink);background:var(--panel)}
+.detail header{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;align-items:baseline;padding:10px 14px;background:#fff;border-bottom:1px solid var(--ink)}
+.detail header h3{margin:0}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px;padding:12px 14px}
+.meta span{display:block;font-size:12px;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
+.btn.locked{background:transparent;color:var(--muted);border-color:var(--line);border-style:dashed}
+.logs{margin:0 14px 14px;background:var(--ink);color:#D8E3EC;font:12.5px/1.6 var(--mono);padding:10px 12px;overflow-x:auto;white-space:pre}
+.logs .WARN{color:#F2C46B}.logs .ERROR{color:#FF8E7D}
+.diag{margin:0 14px 14px;border:1px solid var(--ink);background:#fff}
+.diag dl{margin:0;display:grid;grid-template-columns:130px 1fr}
+.diag dt,.diag dd{padding:8px 12px;border-top:1px solid var(--line-soft);margin:0}
+.diag dt{font-weight:600;color:var(--muted);font-size:13px}
+.diag dl>:nth-child(-n+2){border-top:0}
+.diag code{font:12.5px var(--mono);background:var(--line-soft);padding:0 4px}
+.batch{border:1px solid var(--ink);background:#fff;margin-bottom:14px;padding:10px 14px}
+.batch h3{margin:0 0 6px}
+.empty{padding:26px 18px;text-align:center;color:var(--muted)}
+.approval{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line-soft)}
+.approval:last-child{border-bottom:0}
+
+.trail{grid-area:trail;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;height:calc(100vh - 52px);position:sticky;top:0;align-self:start}
+.trail h2{font:700 18px var(--display);margin:0;padding:14px 14px 4px}
+.trail .tools{display:flex;gap:6px;padding:6px 14px 10px;border-bottom:1px solid var(--line)}
+.trail .tools input{flex:1;min-width:0;border:1px solid var(--line);padding:4px 8px;border-radius:3px;font-size:13px}
+#trailList{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1}
+#trailList li{padding:7px 14px 7px 12px;border-bottom:1px solid var(--line-soft);border-left:4px solid var(--line);font-size:13px}
+#trailList time{display:block;font:11.5px var(--mono);color:var(--muted)}
+#trailList b{font-weight:700;margin-right:4px}
+.t-intent,.t-clarify{border-left-color:var(--cobalt)!important}.t-plan{border-left-color:var(--ink)!important}
+.t-permission{border-left-color:var(--warn)!important}.t-action,.t-verify{border-left-color:var(--ok)!important}
+.t-failure{border-left-color:var(--bad)!important;background:var(--bad-soft)}.t-recovery{border-left-color:var(--warn)!important;background:var(--warn-soft)}
+.t-system{border-left-color:var(--line)!important;color:var(--muted)}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:4px;max-width:92vw;z-index:9;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.toast.bad{background:var(--bad)}
+
+@media (max-width:1100px){
+  .app{grid-template-columns:168px minmax(0,1fr);grid-template-areas:"top top" "nav main" "trail trail"}
+  .trail{position:static;height:auto;max-height:520px;border-left:0;border-top:2px solid var(--ink)}
+}
+@media (max-width:720px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "nav" "main" "trail"}
+  .nav{flex-direction:row;overflow-x:auto;padding:0;border-right:0;border-bottom:1px solid var(--line)}
+  .nav button{border-left:0;border-bottom:4px solid transparent;white-space:nowrap}
+  .nav button[aria-current=page]{border-bottom-color:var(--cobalt)}
+  .main{padding:16px 12px 36px}
+  .cmd{margin-right:6px;box-shadow:4px 4px 0 var(--cobalt)}
+  .cmd input[type=text]{font-size:18px}
+  .diag dl{grid-template-columns:1fr}.diag dt{padding-bottom:0}.diag dd{border-top:0}
+  .brand small{display:none}
+}
+@media (prefers-reduced-motion:reduce){.flash,.s-running .ico{animation:none}}
+
+/* ===== White + orange theme (override layer) ===== */
+:root{--paper:#FFFFFF;--panel:#FFFAF5;--ink:#1F1B16;--muted:#6B6258;--line:#E8D9CB;--line-soft:#F4EBE2;--cobalt:#EA6A0A;--cobalt-soft:#FFEBD9;--ok:#1A7F4B;--ok-soft:#DDF3E6;--bad:#C2301D;--bad-soft:#FBE3DE;--warn:#B26A00;--warn-soft:#FDF0D5}
+body{background:#FFFFFF}
+.top{background:#fff;color:var(--ink);border-bottom:3px solid var(--cobalt)}
+.mark{color:var(--cobalt);font-family:var(--ui);font-weight:800;letter-spacing:-.3px}
+.brand small{color:var(--muted)}
+.ctrls select{background:#fff;border-color:var(--line);color:var(--ink)}
+.nav{background:#FFFAF5;border-right:1px solid var(--line)}
+.cmd{border:2px solid var(--cobalt);box-shadow:0 6px 18px rgba(234,106,10,.15);border-radius:12px}
+.cmd input[type=text]{font-family:var(--ui);font-weight:500}
+.btn{background:var(--cobalt);border-color:var(--cobalt);border-radius:8px}.btn:hover{background:#C85A05}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}.btn.ghost:hover{background:var(--cobalt-soft)}
+.plan,.msg{border-radius:10px}.plan{border-color:var(--line)}.plan header{border-color:var(--line)}
+.plan header strong{font-family:var(--ui)}
+.ent{border-color:#F8C79B}
+.mic{border-color:var(--line);border-radius:8px}
+.sbx{background:var(--warn-soft);color:var(--warn);border:1px solid #F0CF92;border-radius:12px;padding:2px 10px;font-size:12px;font-weight:700}
+.who{font-size:13px;color:var(--muted)}.who b{color:var(--ink)}
+#login{position:fixed;inset:0;z-index:50;background:#FFFAF5;display:grid;place-items:center;padding:16px}
+#login[hidden]{display:none}
+#login form{width:min(380px,100%);background:#fff;border:1px solid var(--line);border-top:4px solid var(--cobalt);border-radius:12px;padding:24px;box-shadow:0 10px 30px rgba(31,27,22,.08)}
+#login h1{margin:0 0 4px;font-size:24px;color:var(--cobalt)}#login p{margin:0 0 16px;color:var(--muted);font-size:14px}
+#login label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+#login input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+#login .btn{width:100%;margin-top:16px;padding:10px}#login .err{color:var(--bad);font-size:13px;min-height:18px;margin-top:10px}
+.busy{opacity:.6;pointer-events:none}
+
+/* timeline + confirm dialog (existing theme variables) */
+.tl{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.tl li{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;font-size:12px;min-width:0}
+.tl b{display:block;font-size:13px}.tl span{font-weight:600}
+.tl .t-pending{color:var(--muted)}.tl .t-processing{border-color:var(--cobalt);background:var(--cobalt-soft)}.tl .t-processing span{color:var(--cobalt)}
+.tl .t-completed span{color:var(--ok)}.tl .t-completed{border-color:var(--ok)}.tl .t-failed{border-color:var(--bad);background:var(--bad-soft)}.tl .t-failed span{color:var(--bad)}
+@media (max-width:720px){.tl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#confirm{position:fixed;inset:0;z-index:60;background:rgba(31,27,22,.45);display:grid;place-items:center;padding:16px}
+#confirm[hidden]{display:none}
+#confirm .box{width:min(440px,100%);background:#fff;border:1px solid var(--line);border-top:4px solid var(--cobalt);border-radius:12px;padding:20px}
+#confirm h3{margin:0 0 10px}#confirm dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px;font-size:14px}#confirm dt{color:var(--muted)}#confirm dd{margin:0;font-weight:600}
+#confirm .sim{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:6px 10px;font-size:13px;margin:10px 0}
+#confirm .btnrow{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="mark">WebIntentOS</span><small>Paylane payments operations</small></div>
+    <div class="ctrls">
+      <span class="sbx" title="No real gateway is contacted. Retries, refunds and links are simulated.">SANDBOX · simulated payments</span><span class="who" id="who"></span><button class="btn ghost small" id="signout" type="button">Sign out</button>
+      <label><input type="checkbox" id="chaos"> Simulate API failures</label>
+    </div>
+  </header>
+
+  <nav class="nav" id="nav" aria-label="Pages"></nav>
+
+  <main class="main">
+    <section class="cmd" aria-label="Tell the app what you need">
+      <label class="q" for="intent">What do you need to get done?</label>
+      <form id="intentForm" autocomplete="off">
+        <input type="text" id="intent" placeholder="Find why this payment failed" enterkeyhint="go">
+        <button type="button" class="mic" id="mic" aria-label="Speak your request" hidden>&#127908;</button>
+        <button class="btn cobalt" type="submit">Go</button>
+      </form>
+      <div class="examples" id="examples"></div>
+      <label class="opt"><input type="checkbox" id="preview" checked> Preview the plan before it runs</label>
+    </section>
+
+    <section id="plan" aria-live="polite"></section>
+    <section class="view" id="view"></section>
+  </main>
+
+  <aside class="trail" aria-label="Action trail">
+    <h2>Action trail</h2>
+    <div class="tools">
+      <input type="search" id="trailFilter" placeholder="Search the trail" aria-label="Search the trail">
+      <button class="btn ghost small" data-act="trail-export">Export</button>
+      <button class="btn ghost small" data-act="trail-clear">Clear</button>
+    </div>
+    <ul id="trailList"></ul>
+  </aside>
+</div>
+<div id="login" hidden><form id="loginForm" autocomplete="on"><h1>WebIntentOS</h1><p>Sign in to Paylane payments operations. Sandbox environment.</p>
+<label for="lu">Username</label><input id="lu" autocomplete="username" required><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
+<button class="btn" id="lbtn" type="submit">Sign in</button><div class="err" id="lerr" role="alert"></div></form></div>
+<div id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="cfT"><div class="box" id="cfBox"></div></div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(()=>{
+'use strict';
+/* ---------- backend client & auth ---------- */
+let TOKEN=sessionStorage.getItem('wios.tok')||'';
+async function srv(method,url,body){
+  let r;try{r=await fetch(url,{method,headers:{'Content-Type':'application/json',...(TOKEN?{Authorization:'Bearer '+TOKEN}:{})},body:body?JSON.stringify(body):undefined})}
+  catch(e){throw new AppErr('Cannot reach the server. Check that it is running.',{transient:true})}
+  let d={};try{d=await r.json()}catch(e){}
+  if(r.status===401&&TOKEN&&url!=='/api/login'){signOut(true)}
+  if(!r.ok)throw new AppErr(d.error||('Server error '+r.status));
+  return d;
+}
+const applyTxn=(t,n)=>Object.assign(t,{...n,date:new Date(n.date)});
+const mapApproval=a=>({id:a.id,text:a.text,by:ROLES[a.by_role]?ROLES[a.by_role].label:a.by_role,at:new Date(a.at),status:a.status});
+function showLogin(msg){$('#login').hidden=false;$('#lerr').textContent=msg||'';$('#lu').focus()}
+function signOut(expired){TOKEN='';state.plan=null;renderPlan();sessionStorage.removeItem('wios.tok');state.user='';txns.length=0;state.approvals=[];state.trail=[];showLogin(expired?'Session expired. Please sign in again.':'')}
+async function boot(){
+  const app=$('.app');app.classList.add('busy');
+  try{
+    const me=await srv('GET','/api/me');state.role=me.role;state.user=me.user;
+    const d=await srv('GET','/api/state');
+    txns.length=0;d.txns.forEach(t=>txns.push({...t,date:new Date(t.date)}));
+    state.approvals=d.approvals.map(mapApproval);state.trail=d.audit;trailSeq=Math.max(0,...state.trail.map(x=>x.n||0));
+    $('#login').hidden=true;renderAll();
+  }finally{app.classList.remove('busy')}
+}
+
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const inr=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
+const fmtDT=d=>d.toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const fmtT=d=>d.toLocaleTimeString('en-GB');
+const DAY=864e5;
+const startOfDay=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+class AppErr extends Error{constructor(m,o={}){super(m);Object.assign(this,o)}}
+function mulberry32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- roles & permissions ---------- */
+const ROLES={
+  analyst:{label:'Analyst',perms:['view','logs','export','request']},
+  support:{label:'Support agent',perms:['view','logs','retry','link','request']},
+  admin:{label:'Admin',perms:['view','logs','export','retry','link','refund','approve','request']}
+};
+const PERM_NAME={view:'view data',logs:'read gateway logs',export:'export data',retry:'retry payments',link:'send payment links',refund:'issue refunds',approve:'approve requests',request:'request approval'};
+const CONFIRM={'txn.retry':'Retry','txn.refund':'Refund'};
+function askConfirm(action,p){
+  const t=byId(p.id);if(!t)return Promise.resolve(true);
+  const d=state.diag[p.id],isR=action==='txn.refund';
+  const what=isR?`Return ${inr(t.amount)} to the customer's original payment method. Only successful payments can be refunded.`
+    :`Re-submit this payment. This is only safe for timeouts and bank downtime${d?` (diagnosis: ${d.label}, ${d.retryable?'safe to retry':'NOT safe to retry'})`:''}.`;
+  const box=$('#cfBox');
+  box.innerHTML=`<h3 id="cfT">Confirm ${CONFIRM[action].toLowerCase()}</h3><dl><dt>Transaction</dt><dd>${esc(t.id)}</dd><dt>Amount</dt><dd>${inr(t.amount)}</dd><dt>Current status</dt><dd>${esc(t.status)}${t.code?' ('+esc(t.code)+')':''}</dd><dt>Merchant</dt><dd>${esc(t.merchant)}</dd><dt>Your role</dt><dd>${ROLES[state.role].label} (permission verified)</dd></dl><p style="margin:0">${esc(what)}</p><div class="sim">Sandbox: this is simulated. No real gateway is contacted and no real money moves.</div><div class="btnrow"><button class="btn ghost" id="cfNo" type="button">Cancel</button><button class="btn cobalt" id="cfYes" type="button">Confirm ${CONFIRM[action].toLowerCase()}</button></div>`;
+  $('#confirm').hidden=false;$('#cfNo').focus();
+  return new Promise(res=>{const done=v=>{$('#confirm').hidden=true;document.removeEventListener('keydown',k);res(v)};const k=e=>{if(e.key==='Escape')done(false)};document.addEventListener('keydown',k);$('#cfYes').onclick=()=>done(true);$('#cfNo').onclick=()=>done(false)});
+}
+const needsRole=p=>Object.keys(ROLES).filter(r=>ROLES[r].perms.includes(p)).map(r=>ROLES[r].label).join(' or ');
+
+/* ---------- date ranges ---------- */
+function rangeFor(key){
+  const now=new Date(),sod=startOfDay(now),y=now.getFullYear(),m=now.getMonth();
+  switch(key){
+    case 'today':return{key,label:'Today',from:sod,to:now};
+    case 'yesterday':return{key,label:'Yesterday',from:new Date(sod-DAY),to:new Date(sod-1)};
+    case 'last7':return{key,label:'Last 7 days',from:new Date(sod-6*DAY),to:now};
+    case 'last30':return{key,label:'Last 30 days',from:new Date(sod-29*DAY),to:now};
+    case 'last90':return{key,label:'Last 90 days',from:new Date(sod-89*DAY),to:now};
+    case 'lastMonth':{const f=new Date(y,m-1,1);return{key,label:f.toLocaleString('en-IN',{month:'long',year:'numeric'}),from:f,to:new Date(new Date(y,m,1)-1)}}
+    case 'thisMonth':return{key,label:'This month',from:new Date(y,m,1),to:now};
+    default:return{key:'all',label:'All time',from:new Date(0),to:now};
+  }
+}
+const RANGE_OPTS=[['all','All time'],['today','Today'],['yesterday','Yesterday'],['last7','Last 7 days'],['last30','Last 30 days'],['thisMonth','This month'],['lastMonth','Last month'],['last90','Last 90 days']];
+
+/* ---------- failure catalogue ---------- */
+const FAIL={
+  ISSUER_DECLINED:{label:'Issuer declined',retry:false,cause:'The customer’s bank declined the charge with response code 51 (insufficient funds).',fix:'Retrying will fail the same way. Send a payment link so the customer can pay with another method.'},
+  CARD_3DS_FAILED:{label:'3-D Secure failed',retry:false,cause:'The customer did not pass the bank’s 3-D Secure check (OTP wrong on all 3 attempts).',fix:'Ask the customer to try again with a fresh OTP, or send a payment link.'},
+  GATEWAY_TIMEOUT:{label:'Gateway timeout',retry:true,cause:'The gateway got no answer from the acquiring bank within 10 seconds and abandoned the payment before authorisation.',fix:'Safe to retry. No money was captured.'},
+  BANK_DOWNTIME:{label:'Bank host unavailable',retry:true,cause:'The customer’s bank returned HTTP 503 during a maintenance window.',fix:'Retry now. The bank has usually recovered within minutes.'},
+  UPI_COLLECT_EXPIRED:{label:'UPI request expired',retry:false,cause:'The customer did not approve the UPI collect request within 300 seconds.',fix:'Send a payment link so the customer can start a fresh request.'},
+  RISK_BLOCKED:{label:'Blocked by risk rule',retry:false,cause:'Rule R-14 (3 attempts from one device in 120 seconds) blocked the payment before it reached the bank.',fix:'An admin should review rule R-14 before this payment is retried.'}
+};
+const CODES=Object.keys(FAIL);
+
+/* ---------- data ---------- */
+const MERCH=['Bluebird Café','Kaveri Electronics','Urban Threads','Metro Cabs','StreamBox','FreshBasket','Nandi Pharmacy','Lakeview Hotels'];
+const NAMES=['Aarav K.','Diya R.','Rohan M.','Meera S.','Karthik N.','Ishita P.','Vikram B.','Ananya G.','Sahil D.','Priya V.','Nikhil T.','Tara H.'];
+const GATEWAYS=['PG-Razor','PG-Cashline','PG-Northpay'];
+const AMT={UPI:[100,4000],Card:[500,25000],NetBanking:[1000,30000],Wallet:[50,2000]};
+const txns=[];  // loaded from the server after sign-in
+const byId=id=>txns.find(t=>t.id===id);
+const inRange=(t,key)=>{const r=rangeFor(key);return t.date>=r.from&&t.date<=r.to};
+const newest=l=>l.slice().sort((a,b)=>b.date-a.date);
+
+function buildLogs(t){
+  const base=t.date.getTime(),L=[];
+  const add=(ms,lvl,src,msg)=>L.push({ts:new Date(base+ms),lvl,src,msg});
+  add(0,'INFO','api',`payment.created ${t.id} amount=${t.amount} INR method=${t.method}`);
+  add(140,'INFO','router',`route selected: ${t.gateway}`);
+  if(t.status==='failed'){
+    const c=t.code;
+    if(c==='ISSUER_DECLINED'){add(380,'INFO','auth','authorisation sent to issuer');add(1210,'WARN','issuer','response code 51: insufficient funds');add(1230,'ERROR','payment','status=failed code=ISSUER_DECLINED')}
+    else if(c==='CARD_3DS_FAILED'){add(380,'INFO','auth','3-D Secure challenge issued');add(21000,'WARN','3ds','OTP incorrect (attempt 3 of 3)');add(21050,'ERROR','payment','status=failed code=CARD_3DS_FAILED')}
+    else if(c==='GATEWAY_TIMEOUT'){add(380,'INFO','auth','authorisation sent to acquirer');add(10380,'ERROR','gateway','no response after 10000 ms');add(10400,'WARN','router','failover skipped: single route configured');add(10430,'ERROR','payment','status=failed code=GATEWAY_TIMEOUT')}
+    else if(c==='BANK_DOWNTIME'){add(380,'INFO','auth','redirecting customer to bank');add(2900,'ERROR','bank','host returned HTTP 503 (maintenance window)');add(2950,'ERROR','payment','status=failed code=BANK_DOWNTIME')}
+    else if(c==='UPI_COLLECT_EXPIRED'){add(380,'INFO','upi','collect request sent to customer VPA');add(300000,'WARN','upi','no customer response in 300 s');add(300040,'ERROR','payment','status=failed code=UPI_COLLECT_EXPIRED')}
+    else if(c==='RISK_BLOCKED'){add(90,'WARN','risk','rule R-14 matched: 3 attempts from one device in 120 s');add(110,'ERROR','payment','status=failed code=RISK_BLOCKED (bank not contacted)')}
+    add(L[L.length-1].ts-base+30,'INFO','webhook','payment.failed delivered to merchant (200)');
+  }else if(t.status==='pending'){add(380,'INFO','auth','awaiting bank confirmation');add(5000,'WARN','recon','no final status yet, polling every 60 s')}
+  else{add(380,'INFO','auth','authorisation approved');add(900,'INFO','capture','captured');add(940,'INFO','webhook','payment.captured delivered to merchant (200)');if(t.status==='refunded')add(3600000,'INFO','refund','refund processed to original method')}
+  return L;
+}
+function diagnose(t,logs){
+  const found=logs.map(l=>l.msg.match(/code=([A-Z0-9_]+)/)).find(Boolean),code=found?found[1]:t.code,f=FAIL[code];
+  const evidence=logs.filter(l=>l.lvl!=='INFO');
+  const related=txns.filter(x=>x.id!==t.id&&x.code===code&&Math.abs(x.date-t.date)<DAY).map(x=>x.id);
+  return{code,label:f.label,cause:f.cause,fix:f.fix,retryable:f.retry,evidence,related,confidence:evidence.length>=2?'High':'Medium'};
+}
+function statsFor(list){
+  const s={count:list.length,volume:0,success:0,failed:0,pending:0,refunded:0,byMethod:{},byCode:{}};
+  list.forEach(t=>{
+    s[t.status]++;if(t.status==='success')s.volume+=t.amount;
+    const m=s.byMethod[t.method]||(s.byMethod[t.method]={count:0,volume:0,failed:0});m.count++;if(t.status==='success')m.volume+=t.amount;if(t.status==='failed')m.failed++;
+    if(t.code)s.byCode[t.code]=(s.byCode[t.code]||0)+1;
+  });
+  const done=s.count-s.pending;s.rate=done?(s.success+s.refunded)/done:0;return s;
+}
+
+/* ---------- state ---------- */
+const DEF_FILTERS={status:'all',method:'all',range:'all',min:0,max:0,merchant:'all',q:''};
+const state={user:'',role:'analyst',view:'overview',filters:{...DEF_FILTERS},selected:null,logs:{},diag:{},batch:null,report:null,approvals:[],plan:null,preview:true,chaos:false,running:false,touched:new Set(),trail:[],trailFilter:''};
+const VIEWS={overview:'Overview',transactions:'Transactions',reports:'Reports',approvals:'Approvals'};
+const can=p=>ROLES[state.role].perms.includes(p);
+let planSeq=0,trailSeq=0;const failCount={};
+
+/* ---------- audit trail ---------- */
+const TLABEL={intent:'Intent',plan:'Plan',permission:'Permission',action:'Action',verify:'Verified',failure:'Failure',recovery:'Recovery',clarify:'Clarify',system:'System'};
+function log(type,msg){
+  state.trail.unshift({n:++trailSeq,t:new Date().toISOString(),type,msg,role:state.role});
+  if(state.trail.length>300)state.trail.length=300;
+  if(TOKEN)srv('POST','/api/audit',{type,msg}).catch(()=>{});
+  renderTrail();
+}
+function touch(k){state.touched.add(k)}
+const fl=k=>state.touched.has(k)?' flash':'';
+
+/* ---------- simulated API ---------- */
+async function api(key,fn){
+  await sleep(300+Math.random()*350);
+  if(state.chaos){const n=failCount[key]||0;if(n<2){failCount[key]=n+1;throw new AppErr('HTTP 503 from '+key.split(':')[0]+' service',{transient:true})}failCount[key]=0}
+  return fn();
+}
+
+/* ---------- action registry ---------- */
+const filtered=()=>{
+  const f=state.filters,q=f.q.trim().toLowerCase();
+  return newest(txns.filter(t=>(f.status==='all'||t.status===f.status)&&(f.method==='all'||t.method===f.method)&&(f.merchant==='all'||t.merchant===f.merchant)&&(f.range==='all'||inRange(t,f.range))&&(!f.min||t.amount>=f.min)&&(!f.max||t.amount<=f.max)&&(!q||(t.id+t.merchant+t.customer).toLowerCase().includes(q))));
+};
+const widenOpt={label:'Use the last 90 days',text:'Prepare a report using the last 90 days'};
+const ACTIONS={
+  'nav.goto':{perm:'view',verb:'open a page',label:p=>`Open ${VIEWS[p.view]}`,
+    run:async p=>{state.view=p.view;touch('nav:'+p.view);renderAll();await sleep(120)},
+    verify:p=>state.view===p.view||'page did not change',describe:p=>`Opened ${VIEWS[p.view]}`,proof:p=>`Current page is ${VIEWS[p.view]}`},
+  'txn.filter':{perm:'view',verb:'filter transactions',label:p=>'Set filters: '+Object.entries(p).filter(([k,v])=>v&&v!=='all').map(([k,v])=>`${k} ${k==='range'?rangeFor(v).label:v}`).join(', '),
+    run:async p=>{Object.assign(state.filters,p);Object.keys(p).forEach(k=>touch('f:'+k));renderAll();await sleep(120);return filtered().length},
+    verify:p=>Object.keys(p).every(k=>state.filters[k]===p[k])||'filters did not apply',describe:(p,n)=>`Applied filters, ${n} rows match`,proof:(p,n)=>`Filters confirmed in state, table shows ${n} rows`},
+  'txn.clearFilters':{perm:'view',verb:'clear filters',label:()=>'Clear all filters',
+    run:async()=>{state.filters={...DEF_FILTERS};Object.keys(DEF_FILTERS).forEach(k=>touch('f:'+k));renderAll()},
+    verify:()=>JSON.stringify(state.filters)===JSON.stringify(DEF_FILTERS)||'filters still set',describe:()=>'Cleared all filters',proof:()=>'Filters back to defaults'},
+  'txn.open':{perm:'view',verb:'open a transaction',label:p=>`Open ${p.id}`,
+    run:async p=>{const t=byId(p.id);if(!t)throw new AppErr(`No transaction with ID ${p.id}`,{options:newest(txns.filter(x=>x.status==='failed')).slice(0,3).map(x=>({label:`Open ${x.id}`,text:`Open ${x.id}`}))});state.selected=p.id;touch('sel');renderAll();await sleep(120)},
+    verify:p=>state.selected===p.id||'transaction not selected',describe:p=>`Opened ${p.id}`,proof:p=>`${p.id} is the selected transaction`},
+  'txn.logs':{perm:'logs',verb:'read gateway logs',label:p=>`Load gateway logs for ${p.id}`,
+    run:async p=>{const t=byId(p.id);const L=await api('logs:'+p.id,()=>buildLogs(t));state.logs[p.id]=L;touch('logs');renderAll();return L},
+    verify:(p,L)=>L.length>0||'no log lines returned',describe:(p,L)=>`Loaded ${L.length} log lines for ${p.id}`,proof:(p,L)=>`${L.length} log lines present`},
+  'txn.diagnose':{perm:'logs',verb:'diagnose a payment',label:p=>`Find the root cause for ${p.id}`,
+    run:async p=>{
+      const t=byId(p.id),L=state.logs[p.id];
+      if(!L)throw new AppErr('Logs are not loaded yet');
+      if(t.status!=='failed')throw new AppErr(`${p.id} did not fail (status: ${t.status}).`,{options:[{label:'Show today’s failed payments',text:'Investigate today’s failed transactions'}]});
+      const d=diagnose(t,L);state.diag[p.id]=d;touch('diag');renderAll();await sleep(150);return d},
+    verify:(p,d)=>d.evidence.length>0||'no evidence found in logs',describe:(p,d)=>`Root cause for ${p.id}: ${d.label}`,proof:(p,d)=>`Cause backed by ${d.evidence.length} warning/error log lines`},
+  'txn.diagnoseBatch':{perm:'logs',verb:'diagnose failed payments',label:p=>`Group failed payments by root cause (${rangeFor(p.range).label})`,
+    run:async p=>{
+      const list=txns.filter(t=>t.status==='failed'&&inRange(t,p.range)&&(!p.method||p.method==='all'||t.method===p.method));
+      if(!list.length)throw new AppErr(`No failed payments for ${rangeFor(p.range).label}.`,{options:[{label:'Check the last 7 days',text:'Investigate failed transactions in the last 7 days'}]});
+      await api('logs:batch',()=>0);
+      const groups={};
+      list.forEach(t=>{const L=buildLogs(t);state.logs[t.id]=L;const d=diagnose(t,L);state.diag[t.id]=d;(groups[d.code]||(groups[d.code]={code:d.code,label:d.label,retryable:d.retryable,ids:[]})).ids.push(t.id)});
+      state.batch={label:rangeFor(p.range).label,total:list.length,groups:Object.values(groups).sort((a,b)=>b.ids.length-a.ids.length)};
+      touch('batch');renderAll();await sleep(150);return state.batch},
+    verify:(p,b)=>b.groups.reduce((n,g)=>n+g.ids.length,0)===b.total||'group totals do not match',describe:(p,b)=>`Grouped ${b.total} failed payments into ${b.groups.length} root causes`,proof:(p,b)=>`${b.total} payments accounted for across ${b.groups.length} causes`},
+  'txn.retry':{perm:'retry',verb:'retry a payment',label:p=>`Retry ${p.id}`,
+    run:async p=>{
+      const t=byId(p.id),d=state.diag[p.id];
+      if(!d)throw new AppErr('Diagnosis is missing, so retry safety is unknown');
+      if(t.status!=='failed')throw new AppErr(`${p.id} is ${t.status}, not failed.`);
+      if(!d.retryable)throw new AppErr(`Retry skipped: ${d.label}. ${d.fix}`,{options:[{label:'Send a payment link instead',text:`Send a payment link for ${p.id}`,ov:{id:p.id}},{label:'Leave it as is',act:'dismiss'}]});
+      applyTxn(t,(await api('retry:'+p.id,()=>srv('POST','/api/txns/'+p.id+'/retry',{confirmed:true}))).txn);state.logs[p.id]=buildLogs(t);state.logs[p.id].push({ts:new Date(),lvl:'INFO',src:'retry',msg:'retry authorised and captured'});d.resolved=true;touch('sel');renderAll()},
+    verify:p=>byId(p.id).status==='success'||'status is still failed',describe:p=>`Retried ${p.id}: now successful (simulated)`,proof:p=>`${p.id} status reads success`},
+  'txn.sendLink':{perm:'link',verb:'send a payment link',label:p=>`Send payment link for ${p.id}`,
+    run:async p=>{
+      const t=byId(p.id);if(t.status!=='failed'&&t.status!=='pending')throw new AppErr(`${p.id} is ${t.status}; no link is needed.`);
+      applyTxn(t,(await api('link:'+p.id,()=>srv('POST','/api/txns/'+p.id+'/link',{confirmed:true}))).txn);touch('sel');renderAll()},
+    verify:p=>byId(p.id).linkSent===true||'link flag not set',describe:p=>`Payment link recorded for ${p.id} (simulated, nothing sent)`,proof:p=>`${p.id} marked as link sent`},
+  'txn.refund':{perm:'refund',verb:'issue a refund',label:p=>`Refund ${p.id}`,
+    run:async p=>{
+      const t=byId(p.id);if(t.status!=='success')throw new AppErr(`${p.id} is ${t.status}; only successful payments can be refunded.`);
+      applyTxn(t,(await api('refund:'+p.id,()=>srv('POST','/api/txns/'+p.id+'/refund',{confirmed:true}))).txn);touch('sel');renderAll()},
+    verify:p=>byId(p.id).status==='refunded'||'status did not change',describe:p=>`Refunded ${p.id} (${inr(byId(p.id).amount)}, simulated)`,proof:p=>`${p.id} status reads refunded`},
+  'approval.request':{perm:'request',verb:'request approval',label:p=>'Send request to an admin',
+    run:async p=>{const r=await srv('POST','/api/approvals',{text:p.text});state.approvals.unshift(mapApproval(r.approval));touch('nav:approvals');renderAll()},
+    verify:p=>state.approvals.some(a=>a.text===p.text&&a.status==='pending')||'request not stored',describe:()=>'Approval requested from an admin',proof:()=>'Request visible in Approvals'},
+  'approval.decide':{perm:'approve',verb:'decide on an approval',label:p=>`${p.decision==='approved'?'Approve':'Reject'} ${p.id}`,
+    run:async p=>{const a=state.approvals.find(x=>x.id===p.id);const r=await srv('POST','/api/approvals/'+p.id+'/decide',{decision:p.decision});Object.assign(a,mapApproval(r.approval));renderAll();return a},
+    verify:(p,a)=>a.status===p.decision||'decision not saved',describe:p=>`${p.id} ${p.decision}`,proof:p=>`${p.id} marked ${p.decision}`},
+  'report.configure':{perm:'view',verb:'set up a report',label:p=>`Set report scope: ${rangeFor(p.range).label}${p.status&&p.status!=='all'?', '+p.status:''}${p.method&&p.method!=='all'?', '+p.method:''}`,
+    run:async p=>{state.report={cfg:{range:p.range,status:p.status||'all',method:p.method||'all'},built:null,file:null};touch('rep');renderAll();await sleep(120)},
+    verify:p=>state.report&&state.report.cfg.range===p.range||'report not configured',describe:p=>`Report scope set to ${rangeFor(p.range).label}`,proof:()=>'Report configuration stored'},
+  'report.build':{perm:'view',verb:'build a report',label:()=>'Calculate the report figures',
+    run:async()=>{
+      const c=state.report.cfg,rows=newest(txns.filter(t=>inRange(t,c.range)&&(c.status==='all'||t.status===c.status)&&(c.method==='all'||t.method===c.method)));
+      if(!rows.length)throw new AppErr(`No transactions found for ${rangeFor(c.range).label}.`,{options:[widenOpt]});
+      await api('report:build',()=>0);state.report.built={rows,stats:statsFor(rows),label:rangeFor(c.range).label};touch('rep');renderAll();return state.report.built},
+    verify:(p,b)=>b.stats.count===b.rows.length||'row count mismatch',describe:(p,b)=>`Built report from ${b.rows.length} transactions`,proof:(p,b)=>`${b.rows.length} rows, totals reconcile`},
+  'report.export':{perm:'export',verb:'export data',label:p=>`Export the report as ${p.format.toUpperCase()}`,
+    run:async p=>{
+      const b=state.report.built;if(!b)throw new AppErr('Report has not been built yet');
+      await api('report:export',()=>0);
+      const name=`paylane-report-${b.label.toLowerCase().replace(/[^a-z0-9]+/g,'-')}.${p.format}`;
+      let text;
+      if(p.format==='json')text=JSON.stringify(b.rows.map(t=>({id:t.id,date:t.date,merchant:t.merchant,method:t.method,amount:t.amount,status:t.status,code:t.code})),null,2);
+      else text='id,date,merchant,customer,method,amount_inr,status,failure_code\n'+b.rows.map(t=>[t.id,t.date.toISOString(),t.merchant,t.customer,t.method,t.amount,t.status,t.code||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+      state.report.file={name,text,format:p.format,size:new Blob([text]).size};download(name,text,p.format==='json'?'application/json':'text/csv');touch('rep');renderAll();return state.report.file},
+    verify:(p,f)=>f.size>0||'file is empty',describe:(p,f)=>`Exported ${f.name} (${(f.size/1024).toFixed(1)} KB)`,proof:(p,f)=>`File has ${f.size} bytes`}
+};
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+
+/* ---------- perform: permission -> run -> verify -> audit ---------- */
+async function perform(id,params={}){
+  const def=ACTIONS[id];
+  if(!can(def.perm)){
+    const msg=`${ROLES[state.role].label} cannot ${def.verb}. Needs: ${needsRole(def.perm)}.`;
+    log('permission','Denied. '+msg);throw new AppErr(msg,{denied:true,perm:def.perm});
+  }
+  const tx=byId(params.id),dg=state.diag[params.id];
+  const refusedAnyway=!tx||(id==='txn.retry'&&(tx.status!=='failed'||(dg&&!dg.retryable)))||(id==='txn.refund'&&tx.status!=='success');
+  if(CONFIRM[id]&&!refusedAnyway&&!(await askConfirm(id,params))){
+    log('action',`${CONFIRM[id]} of ${params.id} cancelled by user. Nothing was changed.`);
+    throw new AppErr('Cancelled. Nothing was changed.',{cancelled:true});
+  }
+  for(let attempt=1;;attempt++){
+    try{
+      const res=await def.run(params),v=def.verify(params,res);
+      if(v!==true)throw new AppErr('Verification failed: '+v);
+      log('action',def.describe(params,res));log('verify',def.proof(params,res));return res;
+    }catch(e){
+      if(e.transient&&attempt<3){const wait=500*attempt;log('failure',`${def.verb} failed: ${e.message} (attempt ${attempt} of 3)`);log('recovery',`Retrying in ${wait} ms`);renderPlan();await sleep(wait);continue}
+      log('failure',`${def.verb} failed: ${e.message}`);throw e;
+    }
+  }
+}
+
+/* ---------- intent interpreter (runs on-device) ---------- */
+const INTENT_LABEL={diagnose:'Diagnose a failed payment',diagnoseMany:'Investigate failed payments',retry:'Retry a payment',link:'Send a payment link',refund:'Refund a payment',report:'Prepare a report',filter:'Filter transactions',open:'Open a transaction',overview:'Show the overview',approvals:'Show approvals',clear:'Clear filters'};
+function extract(raw,ov){
+  const t=' '+raw.toLowerCase().replace(/[’`]/g,"'")+' ',e={};
+  let m=t.match(/(?:txn|tx)[-_\s#]?(\d{4,6})/)||t.match(/#(\d{4,6})/);
+  if(!m){const w=t.match(/(?:transaction|payment|id|ref(?:erence)?)\s*(?:number|no\.?)?[-_\s#:]*(\d{5,6})\b/);if(w&&byId('TXN-'+w[1]))m=w}
+  if(!m){const c=[...t.matchAll(/(?<![\d₹.,])(\d{5,6})(?![\d,k])/g)].map(x=>x[1]).filter(n=>byId('TXN-'+n)&&!new RegExp('(above|over|under|below|than|least|most|between|and|to|₹|rs\\.?|inr)\\s*'+n).test(t));if(c.length===1)m=[0,c[0]]}
+  if(m)e.id='TXN-'+m[1];if(ov.id)e.id=ov.id;
+  if(/last month/.test(t))e.range='lastMonth';
+  else if(/this month/.test(t))e.range='thisMonth';
+  else if(/yesterday/.test(t))e.range='yesterday';
+  else if(/\btoday/.test(t)||/last 24/.test(t))e.range='today';
+  else if((m=t.match(/(?:last|past)\s+(\d+)\s+days?/))){const n=+m[1];e.range=n<=7?'last7':n<=30?'last30':'last90'}
+  else if(/this week|last week|past week/.test(t))e.range='last7';
+  else if(/past month|last 30/.test(t))e.range='last30';
+  else if(/quarter|last 90/.test(t))e.range='last90';
+  if(/\bfail(ed|ure|ures|ing)?\b|\bdeclin/.test(t))e.status='failed';
+  else if(/\bpending\b/.test(t))e.status='pending';
+  else if(/\brefunded\b/.test(t))e.status='refunded';
+  else if(/\bsuccess(ful|fully)?\b|\bsucceeded\b|\bpaid\b|\bcaptured\b/.test(t))e.status='success';
+  if(/\bupi\b/.test(t))e.method='UPI';else if(/\b(card|credit|debit)\b/.test(t))e.method='Card';else if(/net ?banking/.test(t))e.method='NetBanking';else if(/wallet/.test(t))e.method='Wallet';
+  const num=(s,k)=>{let n=parseFloat(s.replace(/,/g,''));return k?n*1000:n};
+  if((m=t.match(/(?:above|over|more than|greater than|at least|>)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(k)?/)))e.min=num(m[1],m[2]);
+  if((m=t.match(/(?:under|below|less than|at most|<)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(k)?/)))e.max=num(m[1],m[2]);
+  if((m=t.match(/between\s*(?:₹|rs\.?|inr)?\s*([\d,]+)\s*(k)?\s*(?:and|to|-)\s*(?:₹|rs\.?|inr)?\s*([\d,]+)\s*(k)?/))){e.min=num(m[1],m[2]);e.max=num(m[3],m[4])}
+  else if(e.min==null&&e.max==null&&(m=t.match(/(?:₹|\brs\.?|\binr)\s*([\d,]+(?:\.\d+)?)\s*(k)?/)||t.match(/([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:rupees|rs\b|inr\b)/)))e.amt=num(m[1],m[2]);
+  const mer=MERCH.find(x=>t.includes(x.toLowerCase().split(' ')[0]));if(mer)e.merchant=mer;
+  e.format=/\bjson\b/.test(t)?'json':'csv';
+  e.wantsExport=/export|download|csv|json|spreadsheet|file/.test(t);
+  e.plural=/\b(payments|transactions|txns|failures)\b/.test(t);
+  e.pronoun=/\b(this|that|selected|current)\b/.test(t);
+  e.latest=/\b(latest|most recent|newest)\b/.test(t)||/\blast (failed|successful|payment|transaction|one)\b/.test(t);
+  return{t,e};
+}
+function pickIntent(t,e){
+  const hits=[['refund',/\b(refund|reverse|give back|return (the |their )?money|pay back|credit back)\b(?!ed)|money back/],['retry',/\bretry|try again|re-?attempt|reprocess|charge again|resubmit|run (it )?again|process again|redo/],['link',/payment link|pay link|checkout link|send (a |the )?link|resend (the )?link|link to (the )?customer/]].filter(([k,r])=>r.test(t)).map(x=>x[0]);
+  if(hits.length>1)return{ambiguous:hits};
+  if(hits.length)return hits[0];
+  if(/\b(report|export|download|csv|spreadsheet)\b/.test(t))return 'report';
+  if(/\bwhy\b|root cause|\bcause\b|investigat|diagnos|debug|what happened|went wrong|reason/.test(t))return (e.plural&&!e.id&&!e.pronoun&&!e.latest)?'diagnoseMany':'diagnose';
+  if(/(clear|reset)/.test(t)&&/filter/.test(t))return 'clear';
+  if(/approval/.test(t))return 'approvals';
+  if(!e.id&&/dashboard|overview|\bhome\b|how (are|is)|success rate|summary/.test(t))return 'overview';
+  if(e.id&&/open|show|view|details|go to|look|find|check/.test(t))return 'open';
+  if(/show|list|find|filter|display|see|get|which|only|view/.test(t)&&(e.status||e.method||e.range||e.min!=null||e.max!=null||e.merchant))return 'filter';
+  if(e.id)return 'open';
+  return null;
+}
+function resolveTarget(kind,e,t){
+  const want=kind==='refund'?'success':'failed',word=want==='failed'?'failed':'successful';
+  if(e.id)return{id:e.id};
+  if(e.pronoun&&state.selected)return{id:state.selected};
+  let pool=newest(txns.filter(x=>x.status===want));if(e.amt!=null)pool=pool.filter(x=>x.amount===e.amt);
+  if(e.latest&&pool.length)return{id:pool[0].id};
+  let key=e.range||'today',c=pool.filter(x=>inRange(x,key));
+  if(!c.length&&!e.range){key='last7';c=pool.filter(x=>inRange(x,key))}
+  if(c.length===1)return{id:c[0].id};
+  const opts=c.slice(0,5).map(x=>({label:`${x.id}  ${inr(x.amount)}  ${x.method}  ${fmtDT(x.date)}`,ov:{id:x.id}}));
+  return{clarify:{message:c.length?`${c.length} ${word} payments match ${rangeFor(key).label.toLowerCase()}. Which one do you mean?`:`No ${word} payments found for ${rangeFor(key).label.toLowerCase()}.`,options:opts}};
+}
+function interpret(raw,ov){
+  const{t,e}=extract(raw,ov);
+  const intent=pickIntent(t,e);
+  if(intent&&intent.ambiguous){const V={refund:'Refund',retry:'Retry',link:'Send a payment link for'},tg=e.id||'this payment';
+    return{clarify:{message:`Your request asks for more than one action (${intent.ambiguous.join(' and ')}). I run one at a time so nothing happens by surprise. Which should I do?`,options:intent.ambiguous.map(k=>({label:INTENT_LABEL[k],text:`${V[k]} ${tg}`,ov:e.id?{id:e.id}:{}}))}}}
+  if(intent&&e.amt!=null&&!['retry','link','refund','diagnose'].includes(intent)){e.min=e.max=e.amt}
+  if(['retry','link','refund'].includes(intent)&&e.plural&&!e.id&&!e.pronoun&&!e.latest){
+    const r=resolveTarget(intent,e,t),o=r.clarify?r.clarify.options:(r.id?[{label:r.id,ov:{id:r.id}}]:[]);
+    return{clarify:{message:`${INTENT_LABEL[intent]} runs on one payment at a time, never in bulk. Which payment do you mean?`,options:o.map(x=>({...x,text:raw}))}}}
+  if(!intent)return{clarify:{message:'I could not tell what you want to do. Try one of these:',options:EXAMPLES.slice(0,4).map(x=>({label:x,text:x}))}};
+  let id=null;
+  if(['diagnose','retry','link','refund'].includes(intent)){
+    const r=resolveTarget(intent,e,t);if(r.clarify)return r;id=r.id;
+  }
+  return{intent,e,id,raw};
+}
+
+/* ---------- planner ---------- */
+function buildPlan(p){
+  const{intent,e,id,raw}=p,S=(action,params)=>({action,params,status:'pending'});
+  const P={n:++planSeq,text:raw,intent,steps:[],notes:[],ents:[],status:'ready',title:INTENT_LABEL[intent]};
+  const ent=(k,v)=>P.ents.push([k,v]);
+  const GO=S('nav.goto',{view:'transactions'});
+  if(id)ent('Transaction',id);
+  if(e.status)ent('Status',e.status);if(e.method)ent('Method',e.method);if(e.range)ent('Period',rangeFor(e.range).label);
+  if(e.min!=null)ent('Min',inr(e.min));if(e.max!=null)ent('Max',inr(e.max));if(e.merchant)ent('Merchant',e.merchant);
+  switch(intent){
+    case 'diagnose':
+      P.title=`Find out why ${id} failed`;
+      P.steps=[GO,S('txn.open',{id}),S('txn.logs',{id}),S('txn.diagnose',{id})];
+      P.finish=()=>{const d=state.diag[id];if(!d)return null;
+        return{summary:`${d.label}. ${d.cause} ${d.fix}`,chips:d.retryable?[{label:'Retry this payment',text:'Retry this payment',ov:{id}}]:[{label:'Send a payment link',text:'Send a payment link for this payment',ov:{id}}]}};break;
+    case 'diagnoseMany':{
+      const rk=e.range||'today';if(!e.range)P.notes.push('No period given, so I used today.');
+      P.title=`Investigate failed payments (${rangeFor(rk).label.toLowerCase()})`;
+      P.steps=[GO,S('txn.filter',{...DEF_FILTERS,status:'failed',range:rk,method:e.method||'all'}),S('txn.diagnoseBatch',{range:rk,method:e.method||'all'})];
+      P.finish=()=>{const b=state.batch;if(!b)return null;const g=b.groups[0];
+        return{summary:`${b.total} failed payments (${b.label.toLowerCase()}). Most common cause: ${g.label}, ${g.ids.length} of them.`,chips:[{label:`Why did ${g.ids[0]} fail?`,text:`Why did ${g.ids[0]} fail?`,ov:{id:g.ids[0]}}]}};break}
+    case 'filter':
+      P.steps=[GO,S('txn.filter',{...DEF_FILTERS,status:e.status||'all',method:e.method||'all',range:e.range||'all',min:e.min||0,max:e.max||0,merchant:e.merchant||'all'})];
+      P.finish=()=>({summary:`${filtered().length} transactions match these filters.`});break;
+    case 'open':P.title=`Open ${id}`;P.steps=[GO,S('txn.open',{id})];break;
+    case 'retry':
+      P.title=`Retry ${id}`;P.steps=[GO,S('txn.open',{id}),S('txn.logs',{id}),S('txn.diagnose',{id}),S('txn.retry',{id})];
+      P.notes.push('Retry only runs after the root cause shows it is safe.');
+      P.finish=()=>({summary:`${id} was retried in the sandbox and is now successful (simulated, no real charge).`});break;
+    case 'link':P.title=`Send a payment link for ${id}`;P.steps=[GO,S('txn.open',{id}),S('txn.sendLink',{id})];P.finish=()=>({summary:`A payment link for ${id} was recorded in the sandbox. Nothing was sent to a real customer.`});break;
+    case 'refund':P.title=`Refund ${id}`;P.steps=[GO,S('txn.open',{id}),S('txn.refund',{id})];P.finish=()=>({summary:`${id} was refunded in the sandbox (simulated, no real money moved).`});break;
+    case 'report':{
+      const rk=e.range||'last30';if(!e.range)P.notes.push('No period given, so I assumed the last 30 days.');
+      P.title=`Prepare a report (${rangeFor(rk).label})`;
+      P.steps=[S('nav.goto',{view:'reports'}),S('report.configure',{range:rk,status:e.status||'all',method:e.method||'all'}),S('report.build',{})];
+      if(e.wantsExport)P.steps.push(S('report.export',{format:e.format}));
+      P.finish=()=>{const b=state.report&&state.report.built;if(!b)return null;
+        return{summary:`${b.rows.length} transactions, ${inr(b.stats.volume)} collected, ${(b.stats.rate*100).toFixed(1)}% success rate.`,chips:state.report.file?[]:[{label:'Download as CSV',text:`Export this report as csv`,ov:{reuse:true}}]}};break}
+    case 'overview':P.steps=[S('nav.goto',{view:'overview'})];break;
+    case 'approvals':P.steps=[S('nav.goto',{view:'approvals'})];break;
+    case 'clear':P.steps=[GO,S('txn.clearFilters',{})];break;
+  }
+  P.steps.forEach(s=>s.label=ACTIONS[s.action].label(s.params));
+  return P;
+}
+
+/* ---------- run flow ---------- */
+async function runIntent(raw,ov={}){
+  raw=raw.trim();if(!raw)return;if(state.running){toast('Still working on the previous step. Try again in a moment.');return}
+  if(ov.reuse&&state.report&&state.report.built){
+    const c=state.report.cfg,P=buildPlan({intent:'report',e:{range:c.range,status:c.status==='all'?undefined:c.status,method:c.method==='all'?undefined:c.method,format:'csv',wantsExport:true},id:null,raw});
+    P.steps=P.steps.filter(s=>s.action==='report.export');
+    P.steps.forEach(s=>s.label=ACTIONS[s.action].label(s.params));P.title='Export the current report';
+    log('intent',`“${raw}”`);return startPlan(P);
+  }
+  log('intent',`“${raw}”`);
+  const r=interpret(raw,ov);
+  if(r.clarify){log('clarify',r.clarify.message);state.plan={clarify:r.clarify,text:raw};renderPlan();return}
+  log('intent','Understood as: '+INTENT_LABEL[r.intent]+(r.id?` for ${r.id}`:''));
+  startPlan(buildPlan(r));
+}
+async function startPlan(P){
+  state.plan=P;
+  const ok=P.steps.filter(s=>can(ACTIONS[s.action].perm)),bad=P.steps.filter(s=>!can(ACTIONS[s.action].perm));
+  log('plan',`${P.steps.length} steps: ${P.steps.map(s=>s.label).join(' > ')}`);
+  log('permission',`${ok.length} of ${P.steps.length} steps allowed for ${ROLES[state.role].label}`+(bad.length?`. Blocked: ${bad.map(s=>s.label).join('; ')}`:''));
+  renderPlan();
+  if(!state.preview)await executePlan(P);
+}
+async function executePlan(P){
+  if(state.running||state.plan!==P)return;
+  state.running=true;P.status='running';renderPlan();
+  let failedAt=-1;
+  for(let i=0;i<P.steps.length;i++){
+    const s=P.steps[i];s.status='running';renderPlan();
+    try{await perform(s.action,s.params);s.status='done'}
+    catch(e){
+      s.status=e.denied?'blocked':'failed';P.status=e.denied?'blocked':'failed';P.error=e;failedAt=i;
+      P.options=e.denied?[{label:'Ask an admin to approve this',act:'request'},{label:'Dismiss',act:'dismiss'}]:(e.options||[]);
+      if(!e.denied&&e.options&&e.options.length)log('recovery','Suggested next step: '+e.options.map(o=>o.label).join(' / '));
+      if(e.denied)log('recovery','Offered approval request as an alternative');
+      break;
+    }
+    renderPlan();await sleep(380);
+  }
+  if(failedAt>=0)P.steps.forEach((s,i)=>{if(i>failedAt)s.status='skipped'});
+  else{P.status='done';P.result=P.finish?P.finish():null;log('system','Workflow complete: '+P.title)}
+  state.running=false;renderAll();
+}
+async function manual(steps,label){
+  for(let i=0;state.running&&i<200;i++)await sleep(50);
+  if(state.running)return;log('intent','Manual: '+label);state.running=true;
+  try{for(const[a,p] of steps)await perform(a,p)}catch(e){toast(e.message,'bad')}
+  state.running=false;renderAll();
+}
+
+/* ---------- rendering ---------- */
+const EXAMPLES=['Investigate today’s failed transactions','Find why this payment failed','Prepare a report using last month’s data','Show failed UPI payments above 2000 this week','Retry the latest failed payment','Refund the latest successful payment','Export failed payments last 7 days as csv','Refund TXN-10300 of ₹2,000','Show payments between 1000 and 5000'];
+function renderNav(){
+  const pending=state.approvals.filter(a=>a.status==='pending').length;
+  $('#nav').innerHTML=Object.entries(VIEWS).map(([k,v])=>`<button data-act="nav" data-v="${k}"${state.view===k?' aria-current="page"':''} class="${fl('nav:'+k)}">${v}${k==='approvals'&&pending?`<span class="count">${pending}</span>`:''}</button>`).join('');
+}
+const badge=s=>`<span class="st st-${s}">${s[0].toUpperCase()+s.slice(1)}</span>`;
+function renderOverview(){
+  const today=txns.filter(t=>inRange(t,'today')),w=txns.filter(t=>inRange(t,'last7')),st=statsFor(today),sw=statsFor(w);
+  const days=[];for(let i=13;i>=0;i--){const f=new Date(startOfDay(new Date())-i*DAY),to=new Date(f.getTime()+DAY-1);days.push({f,n:txns.filter(t=>t.status==='failed'&&t.date>=f&&t.date<=to).length})}
+  const mx=Math.max(1,...days.map(d=>d.n));
+  const codes=Object.entries(sw.byCode).sort((a,b)=>b[1]-a[1]),cm=codes.length?codes[0][1]:1;
+  return `<h2>Overview</h2>
+  <div class="kpis"><div class="kpi"><span>Collected today</span><b>${inr(st.volume)}</b></div><div class="kpi"><span>Success rate today</span><b>${(st.rate*100).toFixed(1)}%</b></div><div class="kpi"><span>Failed today</span><b>${st.failed}</b></div><div class="kpi"><span>Pending now</span><b>${txns.filter(t=>t.status==='pending').length}</b></div></div>
+  <div class="cols" style="margin-top:18px">
+   <div class="panel"><h3 style="margin-top:0">Failed payments per day</h3><div class="bars">${days.map(d=>`<i class="${d.n?'':'zero'}" style="height:${d.n?Math.max(6,d.n/mx*100):2}%" title="${d.f.toDateString()}: ${d.n} failed"></i>`).join('')}</div><div class="axis"><span>14 days ago</span><span>Today</span></div></div>
+   <div class="panel"><h3 style="margin-top:0">Why payments failed this week</h3><ul class="rank">${codes.map(([c,n])=>`<li><span>${FAIL[c].label}</span><b>${n}</b><span class="bar"><i style="width:${n/cm*100}%"></i></span></li>`).join('')||'<li class="small">No failures in the last 7 days.</li>'}</ul></div>
+  </div>
+  <p class="small" style="margin-top:18px">Type a goal in the box above. The app will open pages, set filters and run actions for you, and every step lands in the action trail.</p>`;
+}
+function renderTransactions(){
+  const f=state.filters,rows=filtered(),shown=rows.slice(0,40);
+  const sel=(k,opts,cur)=>`<select data-f="${k}" class="${fl('f:'+k).trim()}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  let h=`<h2>Transactions</h2><div class="filters">
+   <label>Status${sel('status',[['all','All'],['failed','Failed'],['success','Success'],['pending','Pending'],['refunded','Refunded']],f.status)}</label>
+   <label>Method${sel('method',[['all','All'],['UPI','UPI'],['Card','Card'],['NetBanking','Net banking'],['Wallet','Wallet']],f.method)}</label>
+   <label>Period${sel('range',RANGE_OPTS,f.range)}</label>
+   <label>Merchant${sel('merchant',[['all','All'],...MERCH.map(m=>[m,m])],f.merchant)}</label>
+   <label>Min amount<input type="number" min="0" data-f="min" value="${f.min||''}" placeholder="0" class="${fl('f:min').trim()}"></label>
+   <label>Max amount<input type="number" min="0" data-f="max" value="${f.max||''}" placeholder="No limit" class="${fl('f:max').trim()}"></label>
+   <label>Search<input type="search" data-f="q" value="${esc(f.q)}" placeholder="ID, merchant, customer"></label>
+   <button class="btn ghost small" data-act="clear">Clear</button></div>`;
+  if(state.batch)h+=`<div class="batch${fl('batch')}"><h3>Root causes: ${state.batch.total} failed (${esc(state.batch.label.toLowerCase())})</h3><ul class="rank">${state.batch.groups.map(g=>`<li><span>${esc(g.label)} <span class="small">${g.retryable?'(safe to retry)':'(not retryable)'}</span></span><span><b>${g.ids.length}</b> <button class="chip-btn" data-act="group" data-id="${g.ids[0]}">Open ${g.ids[0]}</button></span><span class="bar"><i style="width:${g.ids.length/state.batch.total*100}%"></i></span></li>`).join('')}</ul></div>`;
+  h+=`<div class="tablewrap"><table><thead><tr><th>ID</th><th>Time</th><th>Merchant</th><th>Method</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>`+
+   (shown.length?shown.map(t=>`<tr data-act="open" data-id="${t.id}" class="${state.selected===t.id?'sel':''}"><td>${t.id}</td><td>${fmtDT(t.date)}</td><td>${esc(t.merchant)}</td><td>${t.method}</td><td class="num">${inr(t.amount)}</td><td>${badge(t.status)}${t.linkSent?' <span class="small">link sent</span>':''}</td></tr>`).join(''):`<tr><td colspan="6" class="empty">No transactions match these filters. Clear a filter or widen the period.</td></tr>`)+`</tbody></table></div>`;
+  h+=`<p class="small">${rows.length>40?`Showing 40 of ${rows.length}. Narrow the filters to see the rest.`:`${rows.length} transactions.`}</p>`;
+  if(state.selected)h+=renderDetail(byId(state.selected));
+  return h;
+}
+function renderDetail(t){
+  const L=state.logs[t.id],d=state.diag[t.id];
+  const b=(act,label,perm,cls='')=>`<button class="btn small ${can(perm)?cls:'locked'}" data-act="${act}" data-id="${t.id}" title="${can(perm)?'':'Needs '+needsRole(perm)}">${label}${can(perm)?'':' (locked)'}</button>`;
+  let h=`<div class="detail${fl('sel')}"><header><h3>${t.id}</h3><span>${badge(t.status)}</span></header>
+  <div class="meta"><div><span>Amount</span><b>${inr(t.amount)}</b></div><div><span>Merchant</span>${esc(t.merchant)}</div><div><span>Customer</span>${esc(t.customer)}</div><div><span>Method</span>${t.method}</div><div><span>Gateway</span>${t.gateway}</div><div><span>Time</span>${fmtDT(t.date)}</div>${t.code?`<div><span>Failure code</span>${t.code}</div>`:''}</div>
+  <div class="actions">${b('logs','Load gateway logs','logs','ghost')}${t.status==='failed'?b('diag','Find root cause','logs','ghost')+b('retry','Retry payment','retry','ghost')+b('link','Send payment link','link','ghost'):''}${t.status==='success'?b('refund','Refund','refund','ghost'):''}</div>`;
+  if(d)h+=`<div class="diag${fl('diag')}"><dl><dt>Root cause</dt><dd><b>${esc(d.label)}</b> <code>${d.code}</code> <span class="small">confidence ${d.confidence}</span></dd><dt>What happened</dt><dd>${esc(d.cause)}</dd><dt>Evidence</dt><dd>${d.evidence.map(l=>`<div><code>${l.src}</code> ${esc(l.msg)}</div>`).join('')}</dd><dt>Related events</dt><dd>${d.related.length?`${d.related.length} other ${esc(d.label.toLowerCase())} failure(s) within 24 hours: ${d.related.slice(0,6).join(', ')}`:'No other failures with this cause within 24 hours.'}</dd><dt>Resolution</dt><dd>${d.resolved?'Resolved by retry.':esc(d.fix)}</dd></dl></div>`;
+  if(L)h+=`<pre class="logs${fl('logs')}">${L.map(l=>`<span class="${l.lvl}">${l.ts.toLocaleTimeString('en-GB')}  ${l.lvl.padEnd(5)}  ${l.src.padEnd(8)} ${esc(l.msg)}</span>`).join('\n')}</pre>`;
+  return h+'</div>';
+}
+function renderReports(){
+  const r=state.report;let h='<h2>Reports</h2>';
+  if(!r||!r.built)return h+`<div class="panel empty">No report yet. Ask for one above, for example “Prepare a report using last month’s data”.</div>`;
+  const b=r.built,s=b.stats;
+  h+=`<div class="${fl('rep').trim()}"><p style="margin-top:-6px">Period: <b>${esc(b.label)}</b>${r.cfg.status!=='all'?`, status ${r.cfg.status}`:''}${r.cfg.method!=='all'?`, ${r.cfg.method}`:''}</p>
+  <div class="kpis"><div class="kpi"><span>Transactions</span><b>${s.count}</b></div><div class="kpi"><span>Collected</span><b>${inr(s.volume)}</b></div><div class="kpi"><span>Success rate</span><b>${(s.rate*100).toFixed(1)}%</b></div><div class="kpi"><span>Failed</span><b>${s.failed}</b></div></div>
+  <div class="cols"><div><h3>By method</h3><div class="tablewrap"><table><thead><tr><th>Method</th><th class="num">Payments</th><th class="num">Collected</th><th class="num">Failed</th></tr></thead><tbody>${Object.entries(s.byMethod).map(([m,v])=>`<tr style="cursor:default"><td>${m}</td><td class="num">${v.count}</td><td class="num">${inr(v.volume)}</td><td class="num">${v.failed}</td></tr>`).join('')}</tbody></table></div></div>
+  <div><h3>Failure reasons</h3><ul class="rank">${Object.entries(s.byCode).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<li><span>${FAIL[c].label}</span><b>${n}</b></li>`).join('')||'<li class="small">No failures in this period.</li>'}</ul></div></div>
+  <div class="btnrow"><button class="btn cobalt" data-act="dl" data-f="csv">Download CSV</button><button class="btn ghost" data-act="dl" data-f="json">Download JSON</button><button class="btn ghost" data-act="copy">Copy summary</button></div>
+  ${r.file?`<p class="small">Last export: ${esc(r.file.name)}, ${(r.file.size/1024).toFixed(1)} KB.</p>`:''}</div>`;
+  return h;
+}
+function renderApprovals(){
+  let h='<h2>Approvals</h2>';
+  if(!state.approvals.length)return h+`<div class="panel empty">Nothing waiting. When your role is not allowed to do something, you can ask an admin to approve it and it will show up here.</div>`;
+  return h+`<div class="panel" style="padding:0">`+state.approvals.map(a=>`<div class="approval"><div><b>${a.id}</b> ${esc(a.text)}<div class="small">Requested by ${a.by}, ${fmtDT(a.at)}. ${a.status==='pending'?'Waiting for an admin.':a.status[0].toUpperCase()+a.status.slice(1)+'.'}</div></div>${a.status==='pending'?`<div class="btnrow" style="margin:0"><button class="btn cobalt small" data-act="approve" data-id="${a.id}">${can('approve')?'Approve and run':'Approve (admin only)'}</button><button class="btn ghost small" data-act="reject" data-id="${a.id}">Reject</button></div>`:''}</div>`).join('')+'</div>';
+}
+function renderView(){
+  const v=state.view;
+  $('#view').innerHTML=v==='overview'?renderOverview():v==='transactions'?renderTransactions():v==='reports'?renderReports():renderApprovals();
+}
+const ICON={pending:'',running:'',done:'✓',failed:'✕',blocked:'!',skipped:''};
+function timeline(P){
+  const run=P.status==='running',done=P.status==='done',fail=P.status==='failed',blk=P.status==='blocked',ready=P.status==='ready';
+  const allow=P.steps.every(x=>can(ACTIONS[x.action].perm)),started=P.steps.some(x=>x.status==='done');
+  const verFail=fail&&P.error&&/^Verification failed/.test(P.error.message);
+  const st=[['Intent','completed'],['Plan','completed'],
+    ['Permission check',allow?'completed':'failed'],
+    ['Execution',ready?'pending':run?'processing':done?'completed':blk?'pending':'failed'],
+    ['Verification',done?'completed':verFail?'failed':run&&started?'processing':'pending'],
+    ['Audit log',ready?'pending':run?'processing':'completed']];
+  const L={pending:'Pending',processing:'Processing',completed:'Completed',failed:'Failed'};
+  return `<ol class="tl" aria-label="Workflow timeline">${st.map(([n,v])=>`<li class="t-${v}"><b>${n}</b><span>${L[v]}</span></li>`).join('')}</ol>`;
+}
+function renderPlan(){
+  const P=state.plan,el=$('#plan');
+  if(!P){el.innerHTML='';return}
+  if(P.clarify){
+    el.innerHTML=`<div class="plan"><header><strong>I need one detail</strong><span class="pstat ready">Waiting for you</span></header><div class="body"><div class="msg ask"><p>${esc(P.clarify.message)}</p><div class="btnrow">${P.clarify.options.map((o,i)=>`<button class="chip-btn" data-act="copt" data-i="${i}">${esc(o.label)}</button>`).join('')||'<span class="small">Try a wider period, for example “last 7 days”.</span>'}</div></div></div></div>`;return;
+  }
+  const statusText={ready:'Ready to run',running:'Running',done:'Done',failed:'Stopped, a step failed',blocked:'Stopped, not permitted'}[P.status];
+  let h=`<div class="plan"><header><strong>${esc(P.title)}</strong><span class="pstat ${P.status}">${statusText}</span></header><div class="body">`;
+  if(P.ents.length)h+=`<div class="ents">${P.ents.map(([k,v])=>`<span class="ent"><b>${k}</b>${esc(v)}</span>`).join('')}</div>`;
+  h+=timeline(P);
+  h+=`<ol class="steps">${P.steps.map(s=>{const ok=can(ACTIONS[s.action].perm);return `<li class="s-${s.status}"><span class="ico">${ICON[s.status]}</span><span>${esc(s.label)}</span>${P.status==='ready'||s.status==='blocked'?`<span class="tag ${ok?'ok':'no'}">${ok?'Allowed':'Needs '+esc(needsRole(ACTIONS[s.action].perm))}</span>`:'<span></span>'}</li>`}).join('')}</ol>`;
+  P.notes.forEach(n=>h+=`<p class="note">${esc(n)}</p>`);
+  if(P.status==='ready')h+=`<div class="btnrow"><button class="btn cobalt" data-act="run">Run plan</button><button class="btn ghost" data-act="cancel">Cancel</button></div>`;
+  if(P.status==='done'&&P.result){h+=`<div class="msg good"><p>${esc(P.result.summary)}</p>${(P.result.chips||[]).length?`<div class="btnrow">${P.result.chips.map((c,i)=>`<button class="chip-btn" data-act="ropt" data-i="${i}">${esc(c.label)}</button>`).join('')}</div>`:''}</div>`}
+  if(P.status==='done'&&!P.result)h+=`<div class="msg good"><p>Done. Every step was verified.</p></div>`;
+  if((P.status==='failed'||P.status==='blocked')&&P.error)h+=`<div class="msg bad"><p>${esc(P.error.message)}</p>${(P.options||[]).length?`<div class="btnrow">${P.options.map((o,i)=>`<button class="chip-btn" data-act="eopt" data-i="${i}">${esc(o.label)}</button>`).join('')}</div>`:''}</div>`;
+  el.innerHTML=h+'</div></div>';
+}
+function renderTrail(){
+  const q=state.trailFilter.toLowerCase();
+  const items=state.trail.filter(x=>!q||(x.msg+x.type+x.role).toLowerCase().includes(q));
+  $('#trailList').innerHTML=items.length?items.map(x=>`<li class="t-${x.type}"><time>${fmtT(new Date(x.t))}  ${ROLES[x.role].label}</time><b>${TLABEL[x.type]}</b>${esc(x.msg)}</li>`).join(''):'<li class="small">Nothing here yet. Run an instruction and each step will be recorded.</li>';
+}
+function renderAll(){
+  renderNav();renderView();renderPlan();renderTrail();
+  $('#who').innerHTML='Signed in as <b>'+esc(state.user)+'</b> ('+ROLES[state.role].label+')';
+  if(state.touched.size)setTimeout(()=>state.touched.clear(),1700);
+}
+let toastT;
+function toast(msg,kind){const t=$('#toast');t.textContent=msg;t.className='toast '+(kind||'');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3800)}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;
+  const act=b.dataset.act,id=b.dataset.id,P=state.plan;
+  switch(act){
+    case 'nav':manual([['nav.goto',{view:b.dataset.v}]],`open ${VIEWS[b.dataset.v]}`);break;
+    case 'open':manual([['nav.goto',{view:'transactions'}],['txn.open',{id}]],`open ${id}`);break;
+    case 'clear':manual([['txn.clearFilters',{}]],'clear filters');break;
+    case 'logs':manual([['txn.logs',{id}]],`load logs for ${id}`);break;
+    case 'diag':manual([['txn.logs',{id}],['txn.diagnose',{id}]],`diagnose ${id}`);break;
+    case 'retry':manual([...(state.diag[id]?[]:[['txn.logs',{id}],['txn.diagnose',{id}]]),['txn.retry',{id}]],`retry ${id}`);break;
+    case 'link':manual([['txn.sendLink',{id}]],`send payment link for ${id}`);break;
+    case 'refund':manual([['txn.refund',{id}]],`refund ${id}`);break;
+    case 'group':runIntent(`Why did ${id} fail?`,{id});break;
+    case 'run':executePlan(P);break;
+    case 'cancel':state.plan=null;log('system','Plan cancelled');renderPlan();break;
+    case 'copt':{const o=P.clarify.options[+b.dataset.i];runIntent(o.text||P.text,o.ov||{});break}
+    case 'ropt':{const o=P.result.chips[+b.dataset.i];runIntent(o.text,o.ov||{});break}
+    case 'eopt':{const o=P.options[+b.dataset.i];
+      if(o.act==='dismiss'){state.plan=null;renderPlan()}
+      else if(o.act==='request'){try{await perform('approval.request',{text:P.text});toast('Request sent to an admin');state.plan=null;renderAll()}catch(e){toast(e.message,'bad')}}
+      else runIntent(o.text,o.ov||{});break}
+    case 'approve':{
+      const a=state.approvals.find(x=>x.id===id);
+      if(!can('approve')){try{await perform('approval.decide',{id,decision:'approved'})}catch(e){toast(e.message,'bad')}break}
+      await perform('approval.decide',{id,decision:'approved'});state.view='transactions';renderAll();runIntent(a.text);break}
+    case 'reject':try{await perform('approval.decide',{id,decision:'rejected'});renderAll()}catch(e){toast(e.message,'bad')}break;
+    case 'dl':{
+      if(!can('export')){try{await perform('report.export',{format:b.dataset.f})}catch(e){toast(e.message,'bad')}break}
+      manual([['report.export',{format:b.dataset.f}]],`export report as ${b.dataset.f.toUpperCase()}`);break}
+    case 'copy':{const s=state.report.built.stats,t=`Paylane report, ${state.report.built.label}: ${s.count} transactions, ${inr(s.volume)} collected, ${(s.rate*100).toFixed(1)}% success rate, ${s.failed} failed.`;try{await navigator.clipboard.writeText(t);toast('Summary copied')}catch(e){toast(t)}break}
+    case 'trail-export':download('action-trail.json',JSON.stringify(state.trail,null,2),'application/json');break;
+    case 'trail-clear':toast('The audit log is stored on the server and cannot be cleared.');break;
+    case 'chip':$('#intent').value=b.dataset.t;runIntent(b.dataset.t);break;
+  }
+});
+document.addEventListener('change',ev=>{
+  const el=ev.target.closest('[data-f]');if(!el||el.dataset.act)return;
+  const k=el.dataset.f;let v=el.value;if(k==='min'||k==='max')v=Math.max(0,+v||0);
+  manual([['txn.filter',{[k]:v}]],`filter by ${k}`);
+});
+$('#intentForm').addEventListener('submit',ev=>{ev.preventDefault();const i=$('#intent'),v=i.value;i.value='';runIntent(v)});
+$('#signout').addEventListener('click',()=>signOut());
+$('#loginForm').addEventListener('submit',async ev=>{ev.preventDefault();const b=$('#lbtn');b.disabled=true;b.textContent='Signing in…';$('#lerr').textContent='';
+  try{const r=await srv('POST','/api/login',{username:$('#lu').value,password:$('#lp').value});TOKEN=r.token;sessionStorage.setItem('wios.tok',TOKEN);$('#lp').value='';await boot();log('system','Signed in as '+state.user)}
+  catch(e){TOKEN='';sessionStorage.removeItem('wios.tok');$('#lerr').textContent=e.message}finally{b.disabled=false;b.textContent='Sign in'}});
+$('#chaos').addEventListener('change',ev=>{state.chaos=ev.target.checked;Object.keys(failCount).forEach(k=>delete failCount[k]);log('system','API failure simulation '+(state.chaos?'on: calls will fail twice before succeeding':'off'))});
+$('#preview').addEventListener('change',ev=>{state.preview=ev.target.checked});
+$('#trailFilter').addEventListener('input',ev=>{state.trailFilter=ev.target.value;renderTrail()});
+document.addEventListener('keydown',ev=>{if(ev.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){ev.preventDefault();$('#intent').focus()}});
+$('#examples').innerHTML=EXAMPLES.map(x=>`<button type="button" data-act="chip" data-t="${esc(x)}">${esc(x)}</button>`).join('');
+
+/* voice input where the browser supports it */
+(()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$('#mic');if(!SR)return;mic.hidden=false;
+  let rec;mic.addEventListener('click',()=>{
+    if(rec){rec.stop();return}
+    rec=new SR();rec.lang='en-IN';mic.classList.add('live');
+    rec.onresult=e=>{const t=e.results[0][0].transcript;$('#intent').value=t;runIntent(t);$('#intent').value=''};
+    rec.onend=()=>{mic.classList.remove('live');rec=null};rec.onerror=()=>{};rec.start();
+  });
+})();
+
+/* ---------- boot ---------- */
+if(TOKEN)boot().catch(()=>signOut(true));else showLogin();
+window.WebIntentOS={state,runIntent};
+})();
+</script>
+</body>
+</html>
